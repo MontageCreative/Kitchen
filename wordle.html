@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Kids Wordle!</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Segoe UI', 'Arial Rounded MT Bold', Arial, sans-serif;
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #ec4899 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px;
+      overscroll-behavior: none;
+      user-select: none;
+    }
+
+    /* ── Start Screen ── */
+    #start-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 24px;
+      padding: 20px;
+      width: 100%;
+      max-width: 480px;
+    }
+    .title {
+      font-size: clamp(2.4rem, 9vw, 4rem);
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 3px 3px 0 rgba(0,0,0,.2);
+      text-align: center;
+    }
+    .subtitle {
+      font-size: 1.1rem;
+      color: rgba(255,255,255,.9);
+      text-align: center;
+      line-height: 1.5;
+    }
+    .word-btns {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .word-btn {
+      width: 148px;
+      height: 148px;
+      border-radius: 24px;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      font-family: inherit;
+      font-weight: 900;
+      color: #fff;
+      box-shadow: 0 8px 0 rgba(0,0,0,.25);
+      transition: transform .12s, box-shadow .12s;
+    }
+    .word-btn:active { transform: translateY(4px); box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+    .word-btn.three { background: linear-gradient(135deg,#f59e0b,#ef4444); }
+    .word-btn.four  { background: linear-gradient(135deg,#10b981,#3b82f6); }
+    .word-btn .num  { font-size: 3.2rem; line-height: 1; }
+    .word-btn .lbl  { font-size: .9rem; }
+    .word-btn .ico  { font-size: 1.4rem; }
+    .howto {
+      background: rgba(255,255,255,.15);
+      border-radius: 18px;
+      padding: 18px 20px;
+      max-width: 340px;
+      width: 100%;
+      color: #fff;
+    }
+    .howto h3 { font-size: 1rem; margin-bottom: 12px; text-align: center; }
+    .howto-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: .88rem; }
+    .chip {
+      width: 30px; height: 30px; border-radius: 7px; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: .85rem; color: #fff;
+    }
+
+    /* ── Game Screen ── */
+    #game-screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      max-width: 480px;
+      gap: 10px;
+    }
+    .g-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      padding: 6px 2px;
+    }
+    .g-title { font-size: 1.7rem; font-weight: 900; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,.15); }
+    .lvl-badge {
+      display: inline-block;
+      background: rgba(255,255,255,.22);
+      border-radius: 20px;
+      padding: 3px 10px;
+      color: #fff;
+      font-size: .72rem;
+      font-weight: 800;
+      margin-top: 2px;
+    }
+    .score-area { display: flex; gap: 8px; align-items: center; }
+    .score-badge {
+      background: rgba(255,255,255,.2);
+      border-radius: 12px;
+      padding: 5px 10px;
+      color: #fff;
+      font-weight: 800;
+      text-align: center;
+      min-width: 52px;
+    }
+    .score-badge .sl { font-size: .6rem; opacity: .8; display: block; line-height: 1; }
+    .score-badge .sv { font-size: 1.1rem; line-height: 1.3; }
+    .icon-btn {
+      width: 38px; height: 38px; border-radius: 11px; border: none;
+      background: rgba(255,255,255,.2); color: #fff; font-size: 1.1rem;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: transform .1s;
+    }
+    .icon-btn:active { transform: scale(.88); }
+
+    /* ── Board ── */
+    #board { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; }
+    .t-row { display: flex; gap: 6px; }
+    .tile {
+      width: 62px; height: 62px;
+      border: 3px solid #d3d6da;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem; font-weight: 900;
+      color: #1a1a2e; background: #fff;
+      position: relative;
+      transition: border-color .1s;
+    }
+    @media (max-width: 360px) { .tile { width: 52px; height: 52px; font-size: 1.65rem; } }
+    @media (min-width: 420px) { .tile { width: 68px; height: 68px; font-size: 2.2rem; } }
+    .tile.has-letter { border-color: #999; animation: tpop .1s ease-out; }
+    .tile.correct { background: #6aaa64; border-color: #6aaa64; color: #fff; }
+    .tile.present { background: #c9b458; border-color: #c9b458; color: #fff; }
+    .tile.absent  { background: #787c7e; border-color: #787c7e; color: #fff; }
+    .tile.revealed { transition: none; }
+    @keyframes tpop {
+      0%   { transform: scale(1); }
+      50%  { transform: scale(1.13); }
+      100% { transform: scale(1); }
+    }
+    @keyframes tbounce {
+      0%,100% { transform: translateY(0); }
+      25%      { transform: translateY(-18px); }
+      55%      { transform: translateY(-8px); }
+      80%      { transform: translateY(-3px); }
+    }
+    .row-shake { animation: rshake .45s ease-in-out; }
+    @keyframes rshake {
+      0%,100% { transform: translateX(0); }
+      20%     { transform: translateX(-8px); }
+      40%     { transform: translateX(8px); }
+      60%     { transform: translateX(-6px); }
+      80%     { transform: translateX(6px); }
+    }
+
+    /* ── Actions ── */
+    .g-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    .act-btn {
+      padding: 9px 14px; border-radius: 12px; border: none;
+      font-family: inherit; font-size: .82rem; font-weight: 800;
+      cursor: pointer; display: flex; align-items: center; gap: 5px;
+      transition: transform .1s;
+      background: rgba(255,255,255,.92);
+    }
+    .act-btn:active { transform: scale(.93); }
+    .act-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+    .act-btn.hint-c { color: #7c3aed; }
+    .act-btn.new-c  { color: #059669; }
+    .act-btn.home-c { color: #dc2626; }
+
+    /* ── Keyboard ── */
+    #keyboard { width: 100%; max-width: 480px; padding: 0 2px; }
+    .k-row { display: flex; justify-content: center; gap: 5px; margin-bottom: 5px; }
+    .key {
+      height: 54px; min-width: 32px; padding: 0 3px;
+      border-radius: 9px; border: none;
+      background: #d3d6da; color: #1a1a2e;
+      font-size: .82rem; font-weight: 800; font-family: inherit;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: transform .08s, background .2s, color .2s;
+      flex: 1; max-width: 40px;
+    }
+    .key.wide { max-width: 60px; font-size: .72rem; }
+    .key:active { transform: scale(.88); }
+    .key.correct { background: #6aaa64; color: #fff; }
+    .key.present { background: #c9b458; color: #fff; }
+    .key.absent  { background: #9ca3af; color: #fff; }
+    @media (max-width: 360px) { .key { height: 46px; font-size: .75rem; } }
+    @media (min-width: 420px) { .key { height: 58px; max-width: 44px; } }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%);
+      background: rgba(10,10,10,.88); color: #fff;
+      padding: 11px 22px; border-radius: 100px;
+      font-weight: 800; font-size: .92rem;
+      z-index: 900; pointer-events: none;
+      opacity: 0; transition: opacity .25s;
+      white-space: nowrap; text-align: center;
+    }
+    #toast.show { opacity: 1; }
+
+    /* ── End Overlay ── */
+    #end-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.65); z-index: 500;
+      align-items: center; justify-content: center;
+    }
+    .end-card {
+      background: #fff; border-radius: 26px;
+      padding: 30px 22px; text-align: center;
+      max-width: 320px; width: 90%;
+      box-shadow: 0 20px 60px rgba(0,0,0,.3);
+      animation: cardIn .3s ease-out;
+    }
+    @keyframes cardIn {
+      from { transform: scale(.85); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+    .end-emoji { font-size: 3.8rem; margin-bottom: 10px; }
+    .end-title { font-size: 1.9rem; font-weight: 900; color: #1a1a2e; margin-bottom: 6px; }
+    .end-msg   { color: #555; margin-bottom: 14px; font-size: .95rem; line-height: 1.5; }
+    .end-word  {
+      font-size: 1.5rem; font-weight: 900; color: #6aaa64;
+      background: #f0fdf4; border-radius: 12px;
+      padding: 8px 18px; margin-bottom: 20px;
+      display: inline-block; letter-spacing: 2px;
+    }
+    .end-btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .ebtn {
+      padding: 12px 22px; border-radius: 100px; border: none;
+      font-size: .95rem; font-weight: 800; font-family: inherit;
+      cursor: pointer; color: #fff;
+      box-shadow: 0 4px 0 rgba(0,0,0,.2);
+      transition: transform .1s, box-shadow .1s;
+    }
+    .ebtn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(0,0,0,.2); }
+    .ebtn.play { background: linear-gradient(135deg,#6aaa64,#4ade80); }
+    .ebtn.home { background: linear-gradient(135deg,#ec4899,#f59e0b); }
+
+    /* ── Help Modal ── */
+    #help-modal {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,.65); z-index: 600;
+      align-items: center; justify-content: center;
+    }
+    .modal-card {
+      background: #fff; border-radius: 22px;
+      padding: 22px; max-width: 310px; width: 90%;
+      max-height: 88vh; overflow-y: auto;
+    }
+    .modal-card h2 { font-size: 1.4rem; margin-bottom: 14px; text-align: center; }
+    .modal-close {
+      float: right; background: #f3f4f6; border: none;
+      border-radius: 8px; padding: 4px 10px;
+      cursor: pointer; font-size: .95rem; font-family: inherit; font-weight: 800;
+    }
+    .mtext { font-size: .87rem; color: #555; margin-bottom: 10px; line-height: 1.5; }
+    .ex-row { display: flex; gap: 4px; margin: 6px 0; }
+    .ex-tile {
+      width: 34px; height: 34px; border-radius: 7px;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: .95rem; border: 2px solid #d3d6da;
+    }
+    .ex-tile.c { background: #6aaa64; color: #fff; border-color: #6aaa64; }
+    .ex-tile.p { background: #c9b458; color: #fff; border-color: #c9b458; }
+    .ex-tile.a { background: #787c7e; color: #fff; border-color: #787c7e; }
+    .ex-tile.e { background: #fff; color: #1a1a2e; }
+
+    /* ── Confetti ── */
+    .conf {
+      position: fixed; pointer-events: none; z-index: 999;
+      border-radius: 2px;
+      animation: cfall linear forwards;
+    }
+    @keyframes cfall {
+      0%   { opacity: 1; transform: translateY(-10px) rotate(0deg); }
+      100% { opacity: 0; transform: translateY(100vh) rotate(720deg); }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── START SCREEN ── -->
+<div id="start-screen">
+  <div class="title">🎮 Kids Wordle!</div>
+  <div class="subtitle">Guess the secret word — you get 6 tries! 🤔</div>
+
+  <div class="word-btns">
+    <button class="word-btn three" onclick="startGame(3)">
+      <span class="num">3</span>
+      <span class="lbl">Letter Words</span>
+      <span class="ico">🔤</span>
+    </button>
+    <button class="word-btn four" onclick="startGame(4)">
+      <span class="num">4</span>
+      <span class="lbl">Letter Words</span>
+      <span class="ico">🔤🔤</span>
+    </button>
+  </div>
+
+  <div class="howto">
+    <h3>📖 How to Play</h3>
+    <div class="howto-row"><div class="chip" style="background:#6aaa64">A</div> Right letter, right spot! 🟩</div>
+    <div class="howto-row"><div class="chip" style="background:#c9b458">A</div> Right letter, wrong spot 🟨</div>
+    <div class="howto-row"><div class="chip" style="background:#787c7e">A</div> Letter not in the word ⬜</div>
+    <div class="howto-row" style="margin-top:8px">💡 Tap <strong>Hint</strong> if you get stuck — 2 per game!</div>
+  </div>
+</div>
+
+<!-- ── GAME SCREEN ── -->
+<div id="game-screen">
+  <div class="g-header">
+    <div>
+      <div class="g-title">🎮 Wordle</div>
+      <div class="lvl-badge" id="lvl-badge">3-letter words</div>
+    </div>
+    <div class="score-area">
+      <div class="score-badge">
+        <span class="sl">⭐ Wins</span>
+        <span class="sv" id="wins-el">0</span>
+      </div>
+      <div class="score-badge">
+        <span class="sl">🎮 Games</span>
+        <span class="sv" id="games-el">0</span>
+      </div>
+      <button class="icon-btn" onclick="showHelp()">❓</button>
+    </div>
+  </div>
+
+  <div id="board"></div>
+
+  <div class="g-actions">
+    <button class="act-btn hint-c" id="hint-btn" onclick="useHint()">
+      💡 Hint (<span id="hints-el">2</span>)
+    </button>
+    <button class="act-btn new-c" onclick="newGame()">🔄 New Word</button>
+    <button class="act-btn home-c" onclick="goHome()">🏠 Home</button>
+  </div>
+
+  <div id="keyboard"></div>
+</div>
+
+<!-- ── END OVERLAY ── -->
+<div id="end-overlay">
+  <div class="end-card">
+    <div class="end-emoji" id="end-emoji"></div>
+    <div class="end-title" id="end-title"></div>
+    <div class="end-msg"   id="end-msg"></div>
+    <div class="end-word"  id="end-word"></div>
+    <div class="end-btns">
+      <button class="ebtn play" onclick="newGame()">🔄 Play Again!</button>
+      <button class="ebtn home" onclick="goHome()">🏠 Home</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── HELP MODAL ── -->
+<div id="help-modal">
+  <div class="modal-card">
+    <button class="modal-close" onclick="closeHelp()">✕</button>
+    <h2>📖 How to Play</h2>
+    <p class="mtext">Type a word and press <strong>ENTER</strong>. You have <strong>6 tries!</strong></p>
+    <p class="mtext"><strong>🟩 Green</strong> — right letter, right spot:</p>
+    <div class="ex-row">
+      <div class="ex-tile c">C</div><div class="ex-tile e">A</div><div class="ex-tile e">T</div>
+    </div>
+    <p class="mtext"><strong>🟨 Yellow</strong> — right letter, wrong spot:</p>
+    <div class="ex-row">
+      <div class="ex-tile e">D</div><div class="ex-tile p">O</div><div class="ex-tile e">G</div>
+    </div>
+    <p class="mtext"><strong>⬜ Gray</strong> — letter not in the word:</p>
+    <div class="ex-row">
+      <div class="ex-tile e">S</div><div class="ex-tile e">U</div><div class="ex-tile a">N</div>
+    </div>
+    <p class="mtext" style="margin-top:12px">💡 <strong>Hint</strong> button reveals a position clue — you get 2 per game!</p>
+  </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div id="toast"></div>
+
+<script>
+// ── Word Lists ──────────────────────────────────────────────────────────────
+const WORDS3 = [
+  'ant','ape','arm','art','bag','bat','bay','bed','big','bit','box','bug','bun',
+  'bus','cab','can','cap','car','cat','cob','cot','cub','cup','cut','dad','day',
+  'den','dig','dog','dot','dry','dug','ear','eat','elf','elm','fan','fat','fin',
+  'fly','fog','fox','fun','gem','gum','gun','gym','ham','hat','hay','hen','hop',
+  'hot','hub','hug','hum','ice','ill','jam','jar','jaw','jet','jog','joy','jug',
+  'key','kit','lap','law','lay','leg','lip','log','lot','mad','man','map','mat',
+  'mob','mom','mop','mud','mug','nap','net','oat','old','owl','pan','paw','pen',
+  'pet','pig','pit','pop','pot','pup','put','rat','red','rob','rod','rot','row',
+  'rub','rug','run','sad','sat','saw','sea','set','sip','sit','six','ski','sky',
+  'sob','son','sun','tag','tan','tap','tin','tip','toe','top','toy','tub','two',
+  'van','vow','wax','wet','win','wit','woe','yam','yes','zap','zip','zoo','bat',
+  'cog','dab','dim','dip','eve','fee','few','fit','fur','gap','gas','got','guy',
+  'has','him','his','hit','how','inn','jab','job','kid','lab','lad','led','let',
+  'lid','lit','low','max','may','men','met','mix','nip','nod','nor','not','nun',
+  'nut','odd','off','oil','one','our','own','pad','pal','pat','pay','peg','pin',
+  'pod','pub','pun','rag','ray','rep','rib','rid','rim','rip','rum','rut','sap',
+  'say','sew','sin','sow','sub','sum','tab','tar','tax','tie','ton','too','tow',
+  'try','tug','urn','use','vat','wag','war','was','web','wed','wig','won','woo',
+  'yak','yew'
+];
+
+const WORDS4 = [
+  'able','army','aunt','away','baby','back','bake','ball','band','bark','barn',
+  'base','bath','bead','beam','bean','bear','beat','bell','belt','bend','bike',
+  'bill','bird','bite','blow','blue','boat','bold','bone','book','boom','boot',
+  'born','bowl','buck','bump','burn','buzz','cage','cake','call','calm','came',
+  'camp','card','care','cart','cave','chat','chip','chop','clam','clap','clay',
+  'clip','clue','coat','code','cold','come','cone','cook','cool','corn','cozy',
+  'crab','crop','crow','cube','cute','dare','dark','dart','date','dawn','dear',
+  'deer','desk','dime','dine','dirt','dish','dive','dome','door','dove','down',
+  'drag','draw','drop','drum','dump','dusk','dust','each','earn','ease','east',
+  'edge','face','fact','fair','fall','fame','farm','fast','feel','felt','fern',
+  'fill','find','fine','fire','fish','fist','flag','flat','flew','flip','flop',
+  'flow','foam','fold','fond','food','fool','fork','form','fort','frog','full',
+  'fund','game','gate','gave','gaze','gear','gift','girl','glee','glow','glue',
+  'goat','gold','good','gown','grab','gray','grew','grin','grow','gust','hail',
+  'hair','half','hall','hand','hang','hard','hare','harm','haze','head','heal',
+  'heap','heat','heel','help','herd','hero','hide','high','hike','hill','hint',
+  'hive','hole','home','hood','hook','hoop','hope','horn','howl','huge','hunt',
+  'hurt','idle','itch','jail','jest','join','joke','jump','just','keen','keep',
+  'kick','kind','king','kiss','kite','knee','knot','know','lace','lack','lady',
+  'lake','land','lane','last','lava','lawn','lead','leaf','lean','leap','lend',
+  'lick','lift','like','lime','line','link','lion','list','live','lock','long',
+  'look','loop','lose','loud','love','luck','lump','made','mail','mane','many',
+  'mark','mask','mate','maze','meal','mean','meet','melt','mild','mile','milk',
+  'mind','mine','mint','miss','mist','moan','mole','moon','more','moss','moth',
+  'move','much','mule','muse','name','near','neck','need','nest','next','nice',
+  'nine','nose','note','numb','once','open','over','pace','pack','page','pain',
+  'pale','palm','park','part','past','path','peak','pear','peel','pick','pile',
+  'pill','pine','pink','pipe','plan','play','plot','plum','plus','pond','pool',
+  'pour','pray','prey','pull','pump','push','race','raft','rage','rail','rain',
+  'rake','ramp','rank','rare','read','real','reap','reel','rent','rest','rice',
+  'rich','ride','ring','rink','ripe','rise','risk','road','roam','roar','rock',
+  'rode','roof','room','rope','rose','rude','rule','rush','rust','safe','sale',
+  'salt','same','sand','seal','seat','seed','seek','send','ship','shoe','show',
+  'silk','sing','size','slam','slap','slim','slip','slow','slug','snap','snow',
+  'soak','soap','sock','soft','soil','some','song','sore','sort','soul','soup',
+  'spin','spot','star','stay','stem','step','stir','stop','such','suit','swan',
+  'swim','tail','take','tale','talk','tall','tame','tank','tape','teal','tear',
+  'tell','tend','test','tick','tide','till','time','tiny','tire','toad','told',
+  'tone','took','toss','tour','town','trap','tray','trim','trip','true','tube',
+  'tuck','tuna','tune','turf','turn','twin','type','ugly','unit','upon','vain',
+  'vane','vary','vase','vast','very','vest','view','vine','vote','wail','wake',
+  'walk','wall','wane','want','warn','wash','wasp','weed','week','well','went',
+  'west','wide','wife','wild','will','wine','wing','wink','wire','wise','wolf',
+  'wood','wool','work','worn','wrap','wren','yarn','yell','yolk','zoom'
+];
+
+// ── State ───────────────────────────────────────────────────────────────────
+let wordLen   = 3;
+let target    = '';
+let curRow    = 0;
+let curCol    = 0;
+let board     = [];       // 6 × wordLen letters
+let keyColors = {};
+let gameOver  = false;
+let hintsLeft = 2;
+let hinted    = new Set();
+let revealing = false;
+let wins      = 0;
+let gamesPlayed = 0;
+
+const WIN_MSGS  = ['Amazing! You got it! 🌟','Fantastic! You\'re a word wizard! 🧙','Brilliant! Super smart! ⭐','Wow! Incredible! 🎉','Outstanding! You rock! 🎸'];
+const LOSE_MSGS = ['So close! Try again! 💪','Great try! Keep going! 🌈','Almost! You\'re getting better! 🌟','Don\'t give up! 🚀'];
+
+// ── Init ────────────────────────────────────────────────────────────────────
+function startGame(len) {
+  wordLen = len;
+  document.getElementById('start-screen').style.display  = 'none';
+  document.getElementById('game-screen').style.display   = 'flex';
+  document.getElementById('lvl-badge').textContent = len + '-letter words';
+  initGame();
+}
+
+function goHome() {
+  document.getElementById('start-screen').style.display  = 'flex';
+  document.getElementById('game-screen').style.display   = 'none';
+  document.getElementById('end-overlay').style.display   = 'none';
+  clearConfetti();
+}
+
+function initGame() {
+  const pool = wordLen === 3 ? WORDS3 : WORDS4;
+  target    = pool[Math.floor(Math.random() * pool.length)].toUpperCase();
+  curRow    = 0;
+  curCol    = 0;
+  gameOver  = false;
+  hintsLeft = 2;
+  hinted    = new Set();
+  keyColors = {};
+  revealing = false;
+  board     = Array.from({length: 6}, () => Array(wordLen).fill(''));
+
+  document.getElementById('hints-el').textContent  = hintsLeft;
+  document.getElementById('hint-btn').disabled      = false;
+  document.getElementById('wins-el').textContent    = wins;
+  document.getElementById('games-el').textContent   = gamesPlayed;
+
+  buildBoard();
+  buildKeyboard();
+}
+
+function newGame() {
+  document.getElementById('end-overlay').style.display = 'none';
+  clearConfetti();
+  initGame();
+}
+
+// ── Board ───────────────────────────────────────────────────────────────────
+function buildBoard() {
+  const el = document.getElementById('board');
+  el.innerHTML = '';
+  for (let r = 0; r < 6; r++) {
+    const row = document.createElement('div');
+    row.className = 't-row';
+    row.id = 'row-' + r;
+    for (let c = 0; c < wordLen; c++) {
+      const t = document.createElement('div');
+      t.className = 'tile';
+      t.id = `t-${r}-${c}`;
+      row.appendChild(t);
+    }
+    el.appendChild(row);
+  }
+}
+
+function tile(r, c) { return document.getElementById(`t-${r}-${c}`); }
+
+// ── Keyboard ─────────────────────────────────────────────────────────────────
+function buildKeyboard() {
+  const rows = [
+    ['Q','W','E','R','T','Y','U','I','O','P'],
+    ['A','S','D','F','G','H','J','K','L'],
+    ['ENTER','Z','X','C','V','B','N','M','⌫']
+  ];
+  const kb = document.getElementById('keyboard');
+  kb.innerHTML = '';
+  rows.forEach(row => {
+    const rowEl = document.createElement('div');
+    rowEl.className = 'k-row';
+    row.forEach(k => {
+      const btn = document.createElement('button');
+      btn.className = 'key' + (k.length > 1 ? ' wide' : '');
+      btn.textContent = k;
+      btn.id = 'k-' + k;
+      const col = keyColors[k];
+      if (col) btn.classList.add(col);
+      btn.addEventListener('click', () => handleKey(k));
+      rowEl.appendChild(btn);
+    });
+    kb.appendChild(rowEl);
+  });
+}
+
+function refreshKey(letter) {
+  const btn = document.getElementById('k-' + letter);
+  if (!btn) return;
+  btn.classList.remove('correct','present','absent');
+  const col = keyColors[letter];
+  if (col) btn.classList.add(col);
+}
+
+// ── Input ───────────────────────────────────────────────────────────────────
+document.addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toUpperCase();
+  if (k === 'BACKSPACE') handleKey('⌫');
+  else if (k === 'ENTER') handleKey('ENTER');
+  else if (/^[A-Z]$/.test(k)) handleKey(k);
+});
+
+function handleKey(k) {
+  if (gameOver || revealing) return;
+  if (k === '⌫') deleteLetter();
+  else if (k === 'ENTER') submit();
+  else if (/^[A-Z]$/.test(k)) addLetter(k);
+}
+
+function addLetter(letter) {
+  if (curCol >= wordLen) return;
+  board[curRow][curCol] = letter;
+  const t = tile(curRow, curCol);
+  t.textContent = letter;
+  t.classList.add('has-letter');
+  curCol++;
+}
+
+function deleteLetter() {
+  if (curCol <= 0) return;
+  // Skip over hinted positions backwards
+  let col = curCol - 1;
+  while (col >= 0 && hinted.has(col)) col--;
+  if (col < 0) { toast('Hint letters stay! 💡'); return; }
+  board[curRow][col] = '';
+  tile(curRow, col).textContent = '';
+  tile(curRow, col).classList.remove('has-letter');
+  curCol = col;
+}
+
+// ── Submit ───────────────────────────────────────────────────────────────────
+function submit() {
+  if (curCol < wordLen) {
+    toast(`Type ${wordLen} letters first! 🔤`);
+    shakeRow(curRow);
+    return;
+  }
+  const guess = board[curRow].join('');
+  const pool  = wordLen === 3 ? WORDS3 : WORDS4;
+  if (!pool.includes(guess.toLowerCase())) {
+    toast("Not a word I know! Try another 🤔");
+    shakeRow(curRow);
+    return;
+  }
+  const colors = calcColors(guess, target);
+  revealRow(curRow, colors, () => {
+    // Update key colors
+    for (let i = 0; i < wordLen; i++) {
+      const l = guess[i], cur = keyColors[l];
+      if (colors[i] === 'correct')                               keyColors[l] = 'correct';
+      else if (colors[i] === 'present' && cur !== 'correct')    keyColors[l] = 'present';
+      else if (!cur)                                              keyColors[l] = 'absent';
+      refreshKey(l);
+    }
+
+    curRow++;
+    const won = colors.every(c => c === 'correct');
+    if (won) {
+      gamesPlayed++; wins++;
+      document.getElementById('wins-el').textContent  = wins;
+      document.getElementById('games-el').textContent = gamesPlayed;
+      gameOver = true;
+      setTimeout(() => bounceRow(curRow - 1), 200);
+      setTimeout(() => { showEnd(true, guess); launchConfetti(); }, 1100);
+    } else if (curRow >= 6) {
+      gamesPlayed++;
+      document.getElementById('games-el').textContent = gamesPlayed;
+      gameOver = true;
+      setTimeout(() => showEnd(false, target), 400);
+    }
+  });
+}
+
+// ── Colors ───────────────────────────────────────────────────────────────────
+function calcColors(guess, tgt) {
+  const colors = Array(wordLen).fill('absent');
+  const tArr = tgt.split('');
+  const gArr = guess.split('');
+  // Pass 1: correct
+  for (let i = 0; i < wordLen; i++) {
+    if (gArr[i] === tArr[i]) { colors[i] = 'correct'; tArr[i] = null; gArr[i] = null; }
+  }
+  // Pass 2: present
+  for (let i = 0; i < wordLen; i++) {
+    if (!gArr[i]) continue;
+    const j = tArr.indexOf(gArr[i]);
+    if (j !== -1) { colors[i] = 'present'; tArr[j] = null; }
+  }
+  return colors;
+}
+
+// ── Animations ──────────────────────────────────────────────────────────────
+function revealRow(r, colors, done) {
+  revealing = true;
+  const STEP = 320;
+  for (let c = 0; c < wordLen; c++) {
+    (function(col) {
+      const t = tile(r, col);
+      setTimeout(() => {
+        // Flip first half: hide letter
+        t.style.transition = 'transform 0.16s ease-in';
+        t.style.transform  = 'rotateX(90deg)';
+        setTimeout(() => {
+          // Apply color at mid-flip
+          t.classList.remove('has-letter');
+          t.classList.add(colors[col], 'revealed');
+          // Flip second half: show colored tile
+          t.style.transition = 'transform 0.16s ease-out';
+          t.style.transform  = 'rotateX(0deg)';
+          if (col === wordLen - 1) {
+            setTimeout(() => { revealing = false; done(); }, 180);
+          }
+        }, 160);
+      }, col * STEP);
+    })(c);
+  }
+}
+
+function bounceRow(r) {
+  for (let c = 0; c < wordLen; c++) {
+    const t = tile(r, c);
+    setTimeout(() => {
+      t.style.animation = 'tbounce 0.5s ease-in-out';
+      setTimeout(() => { t.style.animation = ''; }, 520);
+    }, c * 90);
+  }
+}
+
+function shakeRow(r) {
+  const row = document.getElementById('row-' + r);
+  row.classList.add('row-shake');
+  setTimeout(() => row.classList.remove('row-shake'), 460);
+}
+
+// ── Hint ─────────────────────────────────────────────────────────────────────
+function useHint() {
+  if (hintsLeft <= 0 || gameOver) return;
+  const ordinals = ['1st','2nd','3rd','4th'];
+  // Find positions not yet hinted and not already correctly typed by user
+  const candidates = [];
+  for (let i = 0; i < wordLen; i++) {
+    if (!hinted.has(i) && board[curRow][i] !== target[i]) candidates.push(i);
+  }
+  if (!candidates.length) { toast('All positions guessed correctly! 😊'); return; }
+
+  const pos = candidates[Math.floor(Math.random() * candidates.length)];
+  hinted.add(pos);
+  const letter = target[pos];
+  hintsLeft--;
+  document.getElementById('hints-el').textContent = hintsLeft;
+  if (hintsLeft === 0) document.getElementById('hint-btn').disabled = true;
+
+  toast(`💡 The ${ordinals[pos]} letter is "${letter}"!`, 3500);
+}
+
+// ── End Screen ───────────────────────────────────────────────────────────────
+function showEnd(won, word) {
+  const overlay = document.getElementById('end-overlay');
+  overlay.style.display = 'flex';
+  document.getElementById('end-emoji').textContent = won ? '🎉' : '😢';
+  document.getElementById('end-title').textContent = won ? 'You got it!' : 'Game Over!';
+  const msgs = won ? WIN_MSGS : LOSE_MSGS;
+  document.getElementById('end-msg').textContent  = msgs[Math.floor(Math.random() * msgs.length)];
+  document.getElementById('end-word').textContent = won
+    ? '✨ ' + word + ' ✨'
+    : 'The word was: ' + target;
+}
+
+// ── Help Modal ───────────────────────────────────────────────────────────────
+function showHelp() { document.getElementById('help-modal').style.display = 'flex'; }
+function closeHelp() { document.getElementById('help-modal').style.display = 'none'; }
+document.getElementById('help-modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('help-modal')) closeHelp();
+});
+
+// ── Toast ────────────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg, ms = 2200) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+// ── Confetti ─────────────────────────────────────────────────────────────────
+const CONF_COLORS = ['#6aaa64','#c9b458','#4f46e5','#ec4899','#f59e0b','#3b82f6','#ef4444','#a78bfa'];
+function launchConfetti() {
+  for (let i = 0; i < 90; i++) {
+    setTimeout(() => {
+      const p = document.createElement('div');
+      p.className = 'conf';
+      p.style.cssText = `
+        left:${Math.random()*100}vw;
+        top:-12px;
+        width:${6+Math.random()*10}px;
+        height:${6+Math.random()*10}px;
+        background:${CONF_COLORS[Math.floor(Math.random()*CONF_COLORS.length)]};
+        border-radius:${Math.random()>.5?'50%':'3px'};
+        animation-duration:${1.4+Math.random()*1.8}s;
+      `;
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 3400);
+    }, i * 28);
+  }
+}
+function clearConfetti() { document.querySelectorAll('.conf').forEach(p => p.remove()); }
+</script>
+</body>
+</html>
